@@ -1,5 +1,6 @@
-import { h, money, pageHead, select, tag } from '../ui.js';
-import { allTx } from '../db.js';
+import { h, money, pageHead, select, tag, ownerName, toast } from '../ui.js';
+import { allTx, save } from '../db.js';
+import { setOwner } from '../core/tap.js';
 import { filterTx, groupByDate } from '../core/stats.js';
 import { CATEGORIES } from '../core/rules.js';
 import { todayStr, shiftAnchor, periodRange, shortDate, weekdayName } from '../core/dates.js';
@@ -18,21 +19,30 @@ function range() {
   return { from: r.start, to: r.end };
 }
 
-export function txRow(t, query = '') {
+function txRow(t, query, onSwap) {
   const q = query.trim().toLowerCase();
   const names = (t.items || []).map((i) => i.name);
   const hits = q ? names.filter((n) => n.toLowerCase().includes(q)) : [];
   const detail = (hits.length ? hits : names).join('、');
-  return h('a', { class: 'tx', href: `#tx/${t.id}` },
+  const other = t.owner === 'company' ? 'personal' : 'company';
+  return h('div', { class: 'tx-wrap' }, h('a', { class: 'tx', href: `#tx/${t.id}` },
     h('span', { class: 'tx-main' },
       h('span', { class: 'tx-store' }, t.store || (t.sellerId ? `統編 ${t.sellerId}` : '未填店家')),
       detail ? h('span', { class: 'tx-items' }, detail) : null,
       h('span', { class: 'tx-meta' }, tag(t.owner), t.category, t.claimStatus ? `・${t.claimStatus}` : '')),
-    h('span', { class: 'tx-amount' }, money(t.amount)));
+    h('span', { class: 'tx-amount' }, money(t.amount))),
+    h('button', { type: 'button', class: `swap ${other}`, onclick: () => onSwap(t, other) }, `改${ownerName(other)}`));
 }
 
 export async function listView() {
-  const all = await allTx();
+  let all = await allTx();
+  const swap = async (t, owner) => {
+    const next = setOwner(t, owner, Date.now());
+    await save([next]);
+    all = all.map((x) => (x.id === next.id ? next : x));
+    toast(`已改成${ownerName(owner)}`);
+    paint();
+  };
   const results = h('div', {});
   const custom = h('div', { class: 'range' });
   const chip = h('div', {});
@@ -44,7 +54,7 @@ export async function listView() {
       : []));
     const found = filterTx(all, { ...filter, ...range() });
     if (!found.length) {
-      results.replaceChildren(h('p', { class: 'muted center' }, all.length ? '找不到符合的紀錄' : '還沒有紀錄'));
+      results.replaceChildren(h('p', { class: 'muted center' }, all.some((t) => !t.pending) ? '找不到符合的紀錄' : '還沒有紀錄'));
       return;
     }
     results.replaceChildren(
@@ -52,7 +62,7 @@ export async function listView() {
       ...groupByDate(found).map((g) => h('section', { class: 'day' },
         h('h2', {}, h('span', {}, `${g.date.slice(0, 4) === todayStr().slice(0, 4) ? '' : g.date.slice(0, 4) + '/'}${shortDate(g.date)} ${weekdayName(g.date)}`),
           h('span', {}, money(g.total))),
-        h('div', { class: 'card list' }, g.items.map((t) => txRow(t, filter.q))))));
+        h('div', { class: 'card list' }, g.items.map((t) => txRow(t, filter.q, swap))))));
   };
   const set = (key) => (v) => { filter[key] = v; paint(); };
 

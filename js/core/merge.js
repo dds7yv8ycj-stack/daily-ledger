@@ -40,15 +40,20 @@ export function planImport(existing, invoices, ctx) {
   return { added: list, updates: [...updates.values()], duplicates, needsOwner, total: list.reduce((a, t) => a + t.amount, 0) };
 }
 
-// Restore is a merge: nothing local is removed, the newer copy of a record wins.
+// Restore is a merge: the newer copy of a record wins. The only local records removed are loose taps the backup had merged.
 export function mergeBackup(local, incoming) {
   const byId = new Map(local.tx.map((t) => [t.id, t]));
   const byNo = new Map(local.tx.filter((t) => t.invoiceNo).map((t) => [t.invoiceNo, t]));
   const puts = new Map();
+  const removes = [];
+  const byRemote = new Map(local.tx.filter((t) => t.remoteId).map((t) => [t.remoteId, t]));
   let added = 0, updated = 0, skipped = 0;
 
   for (const t of incoming.transactions) {
-    const match = byId.get(t.id) || (t.invoiceNo ? byNo.get(t.invoiceNo) : undefined);
+    const holder = t.remoteId ? byRemote.get(t.remoteId) : undefined;
+    // An unmerged tap must not come back next to the record it was merged into.
+    if (holder && t.source === 'tap' && holder.source !== 'tap') { skipped++; continue; }
+    const match = byId.get(t.id) || (t.invoiceNo ? byNo.get(t.invoiceNo) : undefined) || (t.source === 'tap' ? holder : undefined);
     let next = t;
     if (match) {
       const clash = t.invoiceNo && byNo.get(t.invoiceNo);
@@ -57,12 +62,19 @@ export function mergeBackup(local, incoming) {
       updated++;
       if (match.invoiceNo) byNo.delete(match.invoiceNo);
     } else added++;
+    // The other way round: the backup knows this tap was merged, so drop the loose copy here.
+    if (holder && holder.id !== next.id && holder.source === 'tap' && next.source !== 'tap') {
+      removes.push(holder.id);
+      byId.delete(holder.id);
+      puts.delete(holder.id);
+    }
     byId.set(next.id, next);
     if (next.invoiceNo) byNo.set(next.invoiceNo, next);
+    if (next.remoteId) byRemote.set(next.remoteId, next);
     puts.set(next.id, next);
   }
 
   const stores = new Map(local.stores.map((s) => [s.key, s]));
   const storePuts = incoming.stores.filter((s) => !stores.has(s.key) || s.updatedAt > stores.get(s.key).updatedAt);
-  return { puts: [...puts.values()], storePuts, added, updated, skipped };
+  return { puts: [...puts.values()], removes, storePuts, added, updated, skipped };
 }

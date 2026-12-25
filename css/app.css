@@ -132,6 +132,28 @@ input[type="checkbox"] { width: 24px; height: 24px; flex: none; accent-color: va
 .tag.personal { color: var(--personal); background: var(--personal-bg); }
 .tag.company { color: var(--company); background: var(--company-bg); }
 
+.notice { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 60px; padding: 10px 14px; margin: 0 0 10px;
+  text-decoration: none; border: 2px solid var(--warn); border-radius: 14px; background: var(--card); }
+.notice strong, .notice small { display: block; }
+.notice small { color: var(--warn); font-weight: 600; }
+.sync-status { display: flex; align-items: center; min-height: 44px; margin-bottom: 4px; color: var(--muted); font-size: .9rem; }
+.tx-wrap { display: flex; align-items: center; }
+.tx-wrap .tx { flex: 1; min-width: 0; padding-right: 8px; }
+.swap { flex: none; min-width: 58px; min-height: 44px; margin-right: 8px; padding: 0 8px; border: 1px solid var(--line); border-radius: 10px; background: none; font-size: .9rem; }
+.swap.company { color: var(--company); }
+.swap.personal { color: var(--personal); }
+.card .btn.wide { margin-bottom: 10px; }
+/* On narrow phones the switch moves under the row so shop names keep their width. */
+@media (max-width: 360px) {
+  .tx-wrap { flex-wrap: wrap; justify-content: flex-end; }
+  .tx-wrap .tx { flex-basis: 100%; padding-right: 14px; padding-bottom: 4px; }
+  .swap { margin: 0 14px 8px 0; }
+}
+.pair .side { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 8px 0; text-decoration: none; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+.pair .row { margin: 12px 0 0; }
+.pair small { display: block; color: var(--muted); font-weight: 700; }
+.pending .row { margin-bottom: 0; }
+
 .skip { margin-top: 10px; }
 form.card .error:empty { display: none; }
 form.card .amount { margin-bottom: 12px; }

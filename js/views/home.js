@@ -1,5 +1,7 @@
 import { h, icon, money, pageHead, segmented } from '../ui.js';
-import { allTx } from '../db.js';
+import { allTx, getSync } from '../db.js';
+import { findDuplicates } from '../core/tap.js';
+import { PROBLEMS } from '../sync.js';
 import { summarize } from '../core/stats.js';
 import { todayStr, shiftAnchor, periodLabel, shortDate } from '../core/dates.js';
 import { listFilter } from './list.js';
@@ -8,11 +10,24 @@ import { listFilter } from './list.js';
 const state = { mode: 'week', anchor: null, cardOnly: false, scope: null };
 
 export async function homeView() {
-  const all = await allTx();
+  const [all, sync] = await Promise.all([allTx(), getSync()]);
   const root = h('div', {});
-  const paint = () => root.replaceChildren(...content(all, paint));
+  const paint = () => {
+    const [head, ...rest] = content(all, paint);
+    root.replaceChildren(head, ...notices(all, sync), ...rest);
+  };
   paint();
   return root;
+}
+
+function notices(all, sync) {
+  const waiting = all.filter((t) => t.pending).length;
+  const doubled = findDuplicates(all).length;
+  return [
+    waiting ? h('a', { class: 'notice', href: '#pending' }, h('span', {}, h('strong', {}, `待確認 ${waiting} 筆`), h('small', {}, '還沒算進金額')), icon('right')) : null,
+    doubled ? h('a', { class: 'notice', href: '#dups' }, h('span', {}, h('strong', {}, `可能重複 ${doubled} 組`), h('small', {}, '合併前金額會重複計算')), icon('right')) : null,
+    sync?.error ? h('a', { class: 'sync-status', href: '#auto' }, `自動記錄：${PROBLEMS[sync.error] || PROBLEMS.server}`) : null,
+  ].filter(Boolean);
 }
 
 function content(all, repaint) {
@@ -24,6 +39,7 @@ function content(all, repaint) {
         h('p', {}, '掃一張發票或手動記一筆，這裡就會出現每週、每月的花費。'),
         h('a', { class: 'btn primary', href: '#add' }, '記第一筆'),
         h('a', { class: 'btn', href: '#import' }, '匯入載具明細'),
+        h('a', { class: 'btn', href: '#auto' }, '設定自動記錄'),
         h('a', { class: 'link', href: '#install' }, '加到主畫面教學')),
     ];
   }

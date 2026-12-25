@@ -113,9 +113,11 @@ export async function formView(draft, { editing = false } = {}) {
       items, note: d.note.trim(), source: d.source, createdAt: d.createdAt || now, updatedAt: now,
     };
     // Editing the item list by hand settles whether it is complete.
+    for (const k of ['remoteId', 'card', 'merchant', 'amountText', 'notSame']) if (d[k] !== undefined) record[k] = d[k];
     if (d.incomplete && JSON.stringify(items) === JSON.stringify(draft.items)) record.incomplete = true;
-    const key = storeKey(sellerId, name);
-    await save([record], key && name ? [{ key, name, category: record.category, updatedAt: now }] : []);
+    // Also remember under the name Apple Pay sends, so the next tap picks up the user's name for the shop.
+    const keys = new Set([storeKey(sellerId, name), record.merchant ? storeKey('', record.merchant) : '']);
+    await save([record], name ? [...keys].filter(Boolean).map((key) => ({ key, name, category: record.category, updatedAt: now })) : []);
     toast('已儲存');
     location.replace(editing ? `#tx/${record.id}` : '#home');
   }

@@ -11,11 +11,16 @@ import { moreView, helpView, installView } from './views/more.js';
 import { claimsView } from './views/claims.js';
 import { importView } from './views/importer.js';
 import { backupView } from './views/backup.js';
+import { autoView } from './views/auto.js';
+import { pendingView } from './views/pending.js';
+import { dupsView } from './views/dups.js';
+import { syncNow } from './sync.js';
 
 const ROUTES = {
   setup: ['home', () => companyView({ firstRun: true })], company: ['more', () => companyView()],
   home: ['home', homeView], list: ['list', listView], tx: ['list', detailView], add: ['add', addView], more: ['more', moreView],
   help: ['more', helpView], install: ['more', installView], claims: ['more', claimsView], import: ['more', importView], backup: ['more', backupView],
+  auto: ['more', autoView], pending: ['home', pendingView], dups: ['home', dupsView],
   confirm: ['add', () => (draft ? formView(draft) : addView())],
   edit: ['list', async (id) => { const t = await getTx(id); return t ? formView(t, { editing: true }) : detailView(id); }],
 };
@@ -23,7 +28,7 @@ const ROUTES = {
 const main = document.getElementById('main');
 let turn = 0;
 
-async function render() {
+async function render({ keepScroll = false } = {}) {
   stopCamera();
   document.querySelectorAll('dialog').forEach((d) => d.close('no'));
   const [name, arg] = location.hash.slice(1).split('/');
@@ -41,7 +46,7 @@ async function render() {
     console.error(e);
     if (mine === turn) main.replaceChildren(h('p', { class: 'error' }, '畫面開不起來。請關掉 App 再開一次。'));
   }
-  window.scrollTo(0, 0);
+  if (!keepScroll) window.scrollTo(0, 0);
 }
 
 // Tapping the 明細 tab clears filters left over from a drill-down.
@@ -49,12 +54,24 @@ document.querySelector('.tabs a[data-tab="list"]').addEventListener('click', () 
   listFilter({});
   if (location.hash === '#list') render();
 });
-window.addEventListener('hashchange', render);
+window.addEventListener('hashchange', () => render());
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) stopCamera();
-  // The date may have changed while the app sat in the background.
-  else if (['', '#home'].includes(location.hash)) render();
+  else {
+    // The date may have changed while the app sat in the background.
+    if (['', '#home'].includes(location.hash)) render({ keepScroll: true });
+    autoSync();
+  }
 });
+
+// Quietly fetches new taps; redraws only screens where nothing the user is typing can be lost.
+async function autoSync() {
+  const { changed } = await syncNow();
+  const busy = main.contains(document.activeElement) && document.activeElement.matches('input, textarea, select');
+  if (changed && !busy && !document.querySelector('dialog') && ['', '#home', '#list', '#dups', '#pending'].includes(location.hash)) {
+    await render({ keepScroll: true });
+  }
+}
 window.addEventListener('pagehide', stopCamera);
 window.addEventListener('unhandledrejection', () => toast('沒有成功，請再試一次'));
 
@@ -67,3 +84,4 @@ async function start() {
   else render();
 }
 start();
+autoSync();

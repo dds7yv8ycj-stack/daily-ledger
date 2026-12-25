@@ -2,7 +2,7 @@ import { h, money, pageHead, tag, confirmDialog, toast } from '../ui.js';
 import { getTx, deleteTx } from '../db.js';
 import { weekdayName } from '../core/dates.js';
 
-const SOURCE = { scan: '掃發票', manual: '手動輸入', carrier: '載具匯入' };
+const SOURCE = { scan: '掃發票', manual: '手動輸入', carrier: '載具匯入', tap: '感應付款' };
 
 export async function detailView(id) {
   const t = await getTx(id);
@@ -10,7 +10,7 @@ export async function detailView(id) {
   const fields = [
     ['日期', `${t.date}（${weekdayName(t.date)}）`], ['分類', t.category], ['付款', t.payment],
     t.owner === 'company' ? ['報帳', t.claimStatus] : null,
-    ['發票號碼', t.invoiceNo], ['賣方統編', t.sellerId], ['買方統編', t.buyerId], ['備註', t.note], ['來源', SOURCE[t.source]],
+    ['發票號碼', t.invoiceNo], ['賣方統編', t.sellerId], ['買方統編', t.buyerId], ['卡片', t.card], ['備註', t.note], ['來源', SOURCE[t.source]],
   ].filter((f) => f && f[1]);
 
   return h('div', {},
@@ -37,7 +37,7 @@ export async function detailView(id) {
         type: 'button', class: 'btn danger',
         onclick: async () => {
           if (!(await confirmDialog({ title: '刪除這筆紀錄？', body: `${t.store || '未填店家'} ${money(t.amount)}，刪除後無法復原。`, ok: '刪除', danger: true }))) return;
-          await deleteTx(t.id);
+          await deleteTx(t);
           toast('已刪除');
           location.replace('#list');
         },

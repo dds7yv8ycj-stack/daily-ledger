@@ -6,6 +6,7 @@ const sum = (list) => list.reduce((a, t) => a + t.amount, 0);
 export function filterTx(list, f = {}) {
   const q = (f.q || '').trim().toLowerCase();
   return list.filter((t) =>
+    !t.pending && // waiting for the user: never counted or listed
     (!f.from || t.date >= f.from) &&
     (!f.to || t.date <= f.to) &&
     (!f.owner || t.owner === f.owner) &&

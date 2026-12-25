@@ -6,7 +6,7 @@ import { todayStr } from '../core/dates.js';
 let status = '未報';
 
 export async function claimsView() {
-  let company = (await allTx()).filter((t) => t.owner === 'company');
+  let company = (await allTx()).filter((t) => t.owner === 'company' && !t.pending);
   const picked = new Set();
   const list = h('div', {});
   const info = h('p', { class: 'summary' });
